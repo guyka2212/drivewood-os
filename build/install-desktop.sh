@@ -33,6 +33,11 @@ rm -rf /var/tmp/dwzen; cp -r /usr/share/drivewood/zen /var/tmp/dwzen; chown -R $
 cd /var/tmp/dwzen && sudo -u $USERNAME makepkg -f --nodeps 2>&1 | tail -3
 pacman -U --noconfirm /var/tmp/dwzen/drivewood-zen-*.pkg.tar.zst 2>&1 | tail -3
 cd / && rm -rf /var/tmp/dwzen
+echo "== Wapiti (official release)"
+rm -rf /var/tmp/dwwapiti; cp -r /usr/share/drivewood/wapiti /var/tmp/dwwapiti; chown -R $USERNAME:$USERNAME /var/tmp/dwwapiti
+cd /var/tmp/dwwapiti && sudo -u $USERNAME makepkg -f --nodeps 2>&1 | tail -3
+pacman -U --noconfirm /var/tmp/dwwapiti/drivewood-wapiti-*.pkg.tar.zst 2>&1 | tail -3
+cd / && rm -rf /var/tmp/dwwapiti
 cat /usr/share/drivewood/version > /home/$USERNAME/.local/state/drivewood/finished
 chown $USERNAME:$USERNAME /home/$USERNAME/.local/state/drivewood/finished
 systemctl --global enable drivewood-sky.timer drivewood-update-check.timer

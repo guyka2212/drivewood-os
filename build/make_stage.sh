@@ -24,6 +24,7 @@ cp desktop/applications/*.desktop $S/usr/share/applications/
 mkdir -p $S/usr/share/icons/hicolor/256x256/apps; cp desktop/icons/*.png $S/usr/share/icons/hicolor/256x256/apps/
 cp VERSION $S/usr/share/drivewood/version
 mkdir -p $S/usr/share/drivewood/zen; cp zen/PKGBUILD zen/zen-browser zen/zen.desktop zen/policies.json $S/usr/share/drivewood/zen/
+mkdir -p $S/usr/share/drivewood/wapiti; cp wapiti/PKGBUILD $S/usr/share/drivewood/wapiti/
 cp desktop/mimeapps.list $S/etc/skel/.config/mimeapps.list
 tar czf stage.tar.gz -C $S .
 echo "stage: $(find $S -type f | wc -l) files, $(du -sh stage.tar.gz | cut -f1)"

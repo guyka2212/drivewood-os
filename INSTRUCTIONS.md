@@ -460,7 +460,7 @@ Same result as the first VM, but built cleanly:
 
 ### Updates and releases (GitHub)
 - **Public repo:** https://github.com/guyka2212/drivewood-os (GPL-3.0). The whole project folder is the repo; build output (`build/stage*`, `dist/`, ISOs, APKs) is left out by `.gitignore` and published as release files instead. `.gitattributes` keeps Linux line endings so the scripts run on Drivewood.
-- **Version:** `build/VERSION` (now `1.1.8`). `make_stage.sh` copies it to `/usr/share/drivewood/version` on installed systems.
+- **Version:** `build/VERSION` (now `1.1.9`). `make_stage.sh` copies it to `/usr/share/drivewood/version` on installed systems.
 - **Checking:** `drivewood-update-check` (user timer `drivewood-update-check.timer`: 2 minutes after login, then every 6 hours) asks the GitHub API for the latest release. If its tag (for example `v1.0.1`) is newer and it has a `drivewood-update-<version>.tar.gz`, it writes `~/.local/state/drivewood/update.json`. The bar then shows a small bouncing **down arrow** next to the CPU/memory bars.
 - **Updating:** clicking the arrow runs `drivewood-update` in a terminal. It:
   1. shows the release notes and asks to confirm
@@ -497,6 +497,8 @@ Same result as the first VM, but built cleanly:
   - **fastfetch in new terminals:** `bashrc-drivewood` ends with a `# ---- Drivewood: fastfetch ----` block that runs `drivewood-fetch` in interactive shells (skipped when `DRIVEWOOD_QUIET` is set). `drivewood-fetch` picks the layout from `tput cols`: logo beside the info at 118+ columns, `--logo-position top` at 60+, `--logo none` below that. The updater appends the block once to `~/.bashrc` and `/etc/skel/.bashrc` on existing installs (the main Drivewood bashrc block is only added at install time). Deleting the block stops it for good, since the updater only adds it when the marker is missing.
 
 - **1.1.8 additions:** `vim` (not neovim) is in `packages.txt` and `install-base.sh`, next to nano.
+
+- **1.1.9 additions:** **Wapiti** isn't in Arch's repos (only an out-of-date AUR package), so `build/wapiti/PKGBUILD` is a Drivewood package (`drivewood-wapiti`) like Zen: it downloads the official `wapiti3` wheel from PyPI, pinned by version and SHA-256, and installs it with its Python libraries into a venv at `/opt/wapiti` (links in `/usr/bin`: `wapiti`, `wapiti-getcookie`, `wapiti-install-headless-browser`). The wheel is checked; its libraries come from PyPI unpinned. `install-desktop.sh` builds it on new installs; the updater rebuilds it when `pkgver` changes or when `/opt/wapiti/bin/python -c 'import wapitiCore'` fails (for example after Arch moves to a newer Python), and a failed build doesn't stop the rest of the update. To move to a newer Wapiti, change `pkgver` and `sha256sums` (from `https://pypi.org/pypi/wapiti3/json`).
 
 ### Stage 6: `drivewood-installer.iso`
 - Built with archiso from the stage 5 package list (`build/packages.txt`) and configs. The installer asks for a username (no fixed name any more).

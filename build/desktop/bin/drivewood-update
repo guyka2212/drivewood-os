@@ -33,6 +33,20 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
     sudo pacman -U --noconfirm "$Z"/drivewood-zen-*.pkg.tar.zst >/dev/null
     rm -rf "$Z"
   fi
+  # Wapiti (1.1.9): built from its pinned PyPI release; rebuilt when the version changes or when
+  # its Python environment stops working (for example after Arch moves to a newer Python)
+  want=$(sed -n 's/^pkgver=//p' /usr/share/drivewood/wapiti/PKGBUILD 2>/dev/null)
+  have=$(pacman -Q drivewood-wapiti 2>/dev/null | awk '{print $2}' | sed 's/-[0-9]*$//')
+  if [ -n "$want" ] && { [ "$want" != "$have" ] || ! /opt/wapiti/bin/python -c 'import wapitiCore' >/dev/null 2>&1; }; then
+    echo "== Wapiti $want (downloading the official release)"
+    local P="$HOME/.cache/drivewood-wapiti"; rm -rf "$P"; cp -r /usr/share/drivewood/wapiti "$P"
+    if ( cd "$P" && makepkg -f --nodeps >/dev/null 2>&1 ); then
+      sudo pacman -U --noconfirm "$P"/drivewood-wapiti-*.pkg.tar.zst >/dev/null
+    else
+      echo "Wapiti could not be built this time; the next update will try again."
+    fi
+    rm -rf "$P"
+  fi
   # Zen's Drivewood settings (no "make Zen your default browser?" prompt) also reach existing installs
   if [ -d /opt/zen-browser ] && ! cmp -s /usr/share/drivewood/zen/policies.json /opt/zen-browser/distribution/policies.json; then
     sudo install -Dm644 /usr/share/drivewood/zen/policies.json /opt/zen-browser/distribution/policies.json

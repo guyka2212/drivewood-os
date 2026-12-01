@@ -1,0 +1,29 @@
+# Wapiti for Drivewood: the official release of the Wapiti web vulnerability scanner from PyPI
+# (wapiti3), pinned to one version and checked against its SHA-256, installed with its Python
+# libraries into its own environment in /opt/wapiti. A Drivewood release raises the version.
+pkgname=drivewood-wapiti
+pkgver=3.3.5
+pkgrel=1
+pkgdesc="Wapiti web vulnerability scanner (official release), packaged for Drivewood"
+arch=('x86_64')
+url="https://wapiti-scanner.github.io/"
+license=('GPL-2.0-or-later')
+depends=('python')
+provides=('wapiti')
+conflicts=('wapiti')
+options=('!strip' '!debug')
+_whl="wapiti3-$pkgver-py3-none-any.whl"
+source=("$_whl::https://files.pythonhosted.org/packages/py3/w/wapiti3/$_whl")
+noextract=("$_whl")
+sha256sums=('c31ecee8886a701b0b398c0c7c2551a210aa76d70ee91f252283ffee5cd2b799')
+
+package() {
+  local venv="$pkgdir/opt/wapiti"
+  python -m venv "$venv"
+  "$venv/bin/pip" install --no-cache-dir --disable-pip-version-check --quiet "$srcdir/$_whl"
+  # the environment was built inside $pkgdir: point its scripts at /opt/wapiti
+  grep -rlI --null "$pkgdir" "$venv" | xargs -0 -r sed -i "s|$pkgdir||g"
+  find "$venv" -name '__pycache__' -prune -exec rm -rf {} +
+  install -d "$pkgdir/usr/bin"
+  for c in "$venv"/bin/wapiti*; do ln -s "/opt/wapiti/bin/${c##*/}" "$pkgdir/usr/bin/${c##*/}"; done
+}
