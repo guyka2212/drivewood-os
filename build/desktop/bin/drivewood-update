@@ -21,7 +21,11 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
   if [ -n "$W" ] && [ -f "$W/link.tar.gz" ]; then
     echo "== DriveWood Link"
     rm -rf "$W/link"; mkdir -p "$W/link" && tar xzf "$W/link.tar.gz" -C "$W/link"
-    ( cd "$W/link/packaging" && makepkg -f --nodeps >/dev/null 2>&1 ) && sudo pacman -U --noconfirm "$W"/link/packaging/drivewood-link-*.pkg.tar.zst >/dev/null
+    if ( cd "$W/link/packaging" && makepkg -f --nodeps >/dev/null 2>&1 ) && sudo pacman -U --noconfirm "$W"/link/packaging/drivewood-link-*.pkg.tar.zst >/dev/null; then
+      systemctl --user try-restart drivewood-link.service 2>/dev/null || true  # use the new version right away
+    else
+      echo "DriveWood Link could not be updated this time."
+    fi
   fi
   local want have
   want=$(sed -n 's/^pkgver=//p' /usr/share/drivewood/zen/PKGBUILD 2>/dev/null)

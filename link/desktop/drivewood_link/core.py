@@ -209,7 +209,7 @@ class LinkCore:
                 owner = self._owner_of(hello.get("token", ""))
             except SupaError:
                 owner = None
-            dev = self._device(hello.get("device")) if owner == self.supa.user_id else None
+            dev = self._device(hello.get("device")) if owner and owner == self.supa.user_id else None
             if not dev:
                 send_msg(s, {"t": "err", "msg": "not your device"})
                 return
