@@ -1,0 +1,14 @@
+{
+  "name": "drivewood-api",
+  "private": true,
+  "description": "Account server for Drivewood Link (accounts, devices, history) backed by Turso",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "dev": "node scripts/dev.js",
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "@libsql/client": "0.18.0"
+  }
+}

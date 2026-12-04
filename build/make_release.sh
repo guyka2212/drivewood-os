@@ -6,6 +6,9 @@
 set -e
 cd "$(dirname "$0")"
 V=$(cat VERSION)
+if tar xzOf ../link/drivewood-link-desktop.tar.gz --wildcards '*drivewood_link/config.py' | grep -q '^DEFAULT_API_URL = ""'; then
+  echo "Link has no account server address yet (DEFAULT_API_URL in link/desktop/drivewood_link/config.py)." >&2; exit 1
+fi
 bash make_stage.sh
 rm -rf ../dist/tmp; mkdir -p ../dist/tmp
 cp stage.tar.gz packages.txt ../dist/tmp/

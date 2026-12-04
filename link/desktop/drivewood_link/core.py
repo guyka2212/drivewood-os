@@ -8,8 +8,8 @@ import threading
 import time
 
 from . import config
+from .api import Api, ApiError
 from .net import Discovery, Identity, client_connect, local_ip, recv_exact, recv_header, recv_msg, send_msg
-from .supa import Supa, SupaError
 
 CHUNK = 1 << 20
 
@@ -42,10 +42,10 @@ class ConsoleUI:
 class LinkCore:
     def __init__(self, ui=None):
         self.ui = ui or ConsoleUI()
-        self.supa = Supa()
+        self.api = Api()
         self.identity = Identity()
         self.device = config.load("device.json")  # {"id", "name"}
-        self.devices = []  # my devices from Supabase
+        self.devices = []  # my devices from the account server
         self.discovery = None
         self.token_cache = {}  # access token -> (user id, time)
         self.server = None
@@ -54,36 +54,33 @@ class LinkCore:
 
     # --- account / device -------------------------------------------------
     def legal_ok(self):
-        p = self.supa.rest("GET", f"profiles?id=eq.{self.supa.user_id}&select=username,terms_version,privacy_version")
+        p = self.api.profile()
         if not p:
             return False
-        self.username = p[0]["username"]
-        return p[0]["terms_version"] == config.TERMS_VERSION and p[0]["privacy_version"] == config.PRIVACY_VERSION
+        self.username = p["username"]
+        return p["terms_version"] == config.TERMS_VERSION and p["privacy_version"] == config.PRIVACY_VERSION
 
     def accept_legal(self):
-        self.supa.rpc("accept_legal", {"terms": config.TERMS_VERSION, "privacy": config.PRIVACY_VERSION})
+        self.api.accept_legal()
 
     def register_device(self, name):
         name = name.strip()[:40] or socket.gethostname()
         row = {"name": name, "kind": "computer", "cert_sha256": self.identity.fingerprint,
-               "lan_addr": local_ip(), "last_seen": "now()"}
+               "lan_addr": local_ip()}
+        r = None
         if self.device:
-            r = self.supa.rest("PATCH", f"devices?id=eq.{self.device['id']}", row, prefer="return=representation")
-            if r:
-                self.device = {"id": r[0]["id"], "name": r[0]["name"]}
-                config.save("device.json", self.device)
-                return
-        r = self.supa.rest("POST", "devices", row, prefer="return=representation")
-        self.device = {"id": r[0]["id"], "name": r[0]["name"]}
+            r = self.api.update_device(self.device["id"], row)
+        if not r:
+            r = self.api.add_device(row)
+        self.device = {"id": r["id"], "name": r["name"]}
         config.save("device.json", self.device)
 
     def heartbeat(self):
         if self.device:
-            self.supa.rest("PATCH", f"devices?id=eq.{self.device['id']}",
-                           {"lan_addr": local_ip(), "last_seen": "now()", "cert_sha256": self.identity.fingerprint})
+            self.api.update_device(self.device["id"], {"lan_addr": local_ip(), "cert_sha256": self.identity.fingerprint})
 
     def refresh_devices(self):
-        self.devices = self.supa.rest("GET", "devices?select=id,name,kind,cert_sha256,lan_addr,last_seen&order=name") or []
+        self.devices = self.api.devices()
         return self.devices
 
     def others(self):
@@ -104,36 +101,33 @@ class LinkCore:
             return False
 
     def history(self):
-        return self.supa.rest("GET", "transfers?select=kind,name,size,ok,created_at,from_device,to_device&order=created_at.desc&limit=200") or []
+        return self.api.transfers()
 
     def log(self, kind, name, size, to_device=None, from_device=None, ok=True):
         try:
-            self.supa.rest("POST", "transfers", {"kind": kind, "name": (name or "")[:255], "size": size, "ok": ok,
-                                                  "to_device": to_device, "from_device": from_device})
-        except SupaError:
+            self.api.add_transfer({"kind": kind, "name": (name or "")[:255], "size": size, "ok": ok,
+                                   "to_device": to_device, "from_device": from_device})
+        except ApiError:
             pass
 
     def export_data(self, path):
         import json
-        data = {"profile": self.supa.rest("GET", "profiles?select=*"),
-                "devices": self.supa.rest("GET", "devices?select=*"),
-                "history": self.supa.rest("GET", "transfers?select=*")}
+        data = self.api.export()
         pathlib.Path(path).write_text(json.dumps(data, indent=2), encoding="utf-8")
 
     def delete_account(self):
-        self.supa.rpc("delete_my_account")
-        self.supa.sign_out()
+        self.api.delete_account()
         self._forget_this_device()
 
     def remove_device(self, device_id):
-        self.supa.rest("DELETE", f"devices?id=eq.{device_id}")
+        self.api.remove_device(device_id)
 
     def remove_this_device(self):
         """Remove this computer from the account (other devices stop seeing it), wipe its
         identity key, and sign out. Signing in again registers it as a new device."""
         if self.device:
             self.remove_device(self.device["id"])
-        self.supa.sign_out()
+        self.api.sign_out()
         self._forget_this_device()
 
     def _forget_this_device(self):
@@ -145,7 +139,7 @@ class LinkCore:
     def sign_out(self):
         """Sign out but keep this computer in the device list (shown offline); signing in
         again with the same account reuses it."""
-        self.supa.sign_out()
+        self.api.sign_out()
 
     def set_clipboard_sync(self, on):
         self.clipboard_sync = on
@@ -167,7 +161,7 @@ class LinkCore:
                 self.heartbeat()
                 self.refresh_devices()
                 self.ui.changed()
-            except SupaError:
+            except ApiError:
                 pass
             time.sleep(60)
 
@@ -186,7 +180,7 @@ class LinkCore:
         hit = self.token_cache.get(token)
         if hit and time.time() - hit[1] < 300:
             return hit[0]
-        uid = Supa.verify_token(token)
+        uid = Api.verify_token(token)
         self.token_cache[token] = (uid, time.time())
         return uid
 
@@ -207,9 +201,9 @@ class LinkCore:
             # Only devices signed in to the same account may talk to us.
             try:
                 owner = self._owner_of(hello.get("token", ""))
-            except SupaError:
+            except ApiError:
                 owner = None
-            dev = self._device(hello.get("device")) if owner == self.supa.user_id else None
+            dev = self._device(hello.get("device")) if owner and owner == self.api.user_id else None
             if not dev:
                 send_msg(s, {"t": "err", "msg": "not your device"})
                 return
@@ -270,7 +264,7 @@ class LinkCore:
         if not addr:
             raise ConnectionError(f"{dev['name']} is not on this network")
         s = client_connect(addr[0], addr[1], dev.get("cert_sha256"))
-        send_msg(s, {"t": "hello", "device": self.device["id"], "token": self.supa.token(), "v": config.PROTOCOL})
+        send_msg(s, {"t": "hello", "device": self.device["id"], "token": self.api.token(), "v": config.PROTOCOL})
         r = recv_header(s)
         if r.get("t") != "ok":
             s.close()
@@ -315,7 +309,7 @@ class LinkCore:
             if self.is_online(d):
                 try:
                     self.send_text(d, text, kind="clip")
-                except (OSError, ConnectionError, SupaError):
+                except (OSError, ConnectionError, ApiError):
                     pass
 
     # --- take control -------------------------------------------------------

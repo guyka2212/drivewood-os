@@ -53,7 +53,7 @@ def recv_msg(sock, max_payload=64 << 20):
 
 # --- identity ------------------------------------------------------------
 class Identity:
-    """A self-signed certificate per device. Its SHA-256 is published in Supabase so
+    """A self-signed certificate per device. Its SHA-256 is published on the account server so
     other devices of the same account can check they reached the real device."""
 
     def __init__(self):
@@ -107,7 +107,7 @@ class Identity:
 
 def client_connect(addr, port, expected_fingerprint, timeout=8):
     """TLS connection that only succeeds if the server's certificate matches the
-    fingerprint the device registered in Supabase (certificate pinning)."""
+    fingerprint the device registered on the account server (certificate pinning)."""
     ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     ctx.minimum_version = ssl.TLSVersion.TLSv1_2
     ctx.check_hostname = False
@@ -136,7 +136,7 @@ def local_ip():
 
 class Discovery:
     """Announces this device on the LAN every few seconds and remembers who else is there.
-    Announcements only carry a random device id; who owns it is checked against Supabase."""
+    Announcements only carry a random device id; who owns it is checked with the account server."""
 
     def __init__(self, device_id, on_change=None):
         self.device_id = device_id

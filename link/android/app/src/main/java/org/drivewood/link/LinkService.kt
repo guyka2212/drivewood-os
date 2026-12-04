@@ -36,7 +36,7 @@ import java.util.concurrent.TimeUnit
 
 /** Runs in the background: receives files/text, answers take-control requests, keeps the device online. */
 class LinkService : Service() {
-    lateinit var supa: Supa
+    lateinit var api: Api
     var discovery: Discovery? = null
     @Volatile var devices: List<JSONObject> = emptyList()
     private val tokenCache = ConcurrentHashMap<String, Pair<String?, Long>>()
@@ -52,7 +52,7 @@ class LinkService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
-        supa = Supa(this)
+        api = Api(this)
         channels()
     }
 
@@ -60,7 +60,7 @@ class LinkService : Service() {
         if (intent?.action == ACTION_STOP_CONTROL) { controlStop?.invoke(); return START_STICKY }
         startForeground(NOTE_ID, statusNote("Ready to receive from your devices"),
             ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        if (!running && supa.signedIn && deviceId(this) != null) {
+        if (!running && api.signedIn && deviceId(this) != null) {
             running = true
             discovery = Discovery(this, deviceId(this)!!) { notifyChanged() }.also { it.start() }
             Thread({ serve() }, "dw-server").apply { isDaemon = true }.start()
@@ -84,7 +84,7 @@ class LinkService : Service() {
     private fun heartbeatLoop() {
         while (running) {
             try {
-                heartbeat(this, supa)
+                heartbeat(this, api)
                 refreshDevices()
             } catch (e: Exception) { }
             Thread.sleep(60000)
@@ -92,7 +92,7 @@ class LinkService : Service() {
     }
 
     fun refreshDevices(): List<JSONObject> {
-        val arr = supa.rest("GET", "devices?select=id,name,kind,cert_sha256,lan_addr,last_seen&order=name") as JSONArray
+        val arr = api.devices()
         devices = (0 until arr.length()).map { arr.getJSONObject(it) }
         notifyChanged()
         return devices
@@ -103,7 +103,7 @@ class LinkService : Service() {
 
     private fun log(kind: String, name: String, size: Long, to: String?, from: String?, ok: Boolean) {
         try {
-            supa.rest("POST", "transfers", JSONObject().put("kind", kind).put("name", name.take(255)).put("size", size)
+            api.addTransfer(JSONObject().put("kind", kind).put("name", name.take(255)).put("size", size)
                 .put("ok", ok).put("to_device", to ?: JSONObject.NULL).put("from_device", from ?: JSONObject.NULL))
         } catch (e: Exception) { }
     }
@@ -119,7 +119,7 @@ class LinkService : Service() {
 
     private fun ownerOf(token: String): String? {
         tokenCache[token]?.let { if (System.currentTimeMillis() - it.second < 300000) return it.first }
-        val uid = Supa.verifyToken(token)
+        val uid = Api.verifyToken(token)
         tokenCache[token] = uid to System.currentTimeMillis()
         return uid
     }
@@ -134,7 +134,7 @@ class LinkService : Service() {
             val hello = w.recv()
             if (hello.optString("t") != "hello") return
             val owner = ownerOf(hello.optString("token"))
-            val dev = if (owner != null && owner == supa.userId) deviceById(hello.optString("device")) else null
+            val dev = if (owner != null && owner == api.userId) deviceById(hello.optString("device")) else null
             if (dev == null) { w.send(JSONObject().put("t", "err").put("msg", "not your device")); return }
             w.send(JSONObject().put("t", "ok").put("name", deviceName(this)))
             val req = w.recv()
@@ -188,12 +188,12 @@ class LinkService : Service() {
     private fun open(dev: JSONObject): Pair<java.net.Socket, Wire> {
         val addr = discovery?.address(dev.optString("id"))
             ?: dev.optString("lan_addr").takeIf { it.isNotEmpty() }?.let { it to Config.TCP_PORT }
-            ?: throw SupaException("${dev.optString("name")} is not on this network")
+            ?: throw ApiException("${dev.optString("name")} is not on this network")
         val s = Identity.connect(addr.first, addr.second, dev.optString("cert_sha256").ifEmpty { null })
         val w = Wire(s)
-        w.send(JSONObject().put("t", "hello").put("device", deviceId(this)).put("token", supa.token()).put("v", Config.PROTOCOL))
+        w.send(JSONObject().put("t", "hello").put("device", deviceId(this)).put("token", api.token()).put("v", Config.PROTOCOL))
         val r = w.recv()
-        if (r.optString("t") != "ok") { s.close(); throw SupaException(r.optString("msg", "refused")) }
+        if (r.optString("t") != "ok") { s.close(); throw ApiException(r.optString("msg", "refused")) }
         return s to w
     }
 
@@ -352,20 +352,15 @@ class LinkService : Service() {
         fun deviceId(c: Context): String? = prefs(c).getString("id", null)
         fun deviceName(c: Context): String = prefs(c).getString("name", "Phone")!!
 
-        fun heartbeat(c: Context, supa: Supa) {
+        fun heartbeat(c: Context, api: Api) {
             val id = deviceId(c) ?: return
-            supa.rest("PATCH", "devices?id=eq.$id", JSONObject().put("lan_addr", localIp())
-                .put("last_seen", "now()").put("cert_sha256", Identity.fingerprint()))
+            api.updateDevice(id, JSONObject().put("lan_addr", localIp()).put("cert_sha256", Identity.fingerprint()))
         }
 
-        fun register(c: Context, supa: Supa, name: String) {
+        fun register(c: Context, api: Api, name: String) {
             val row = JSONObject().put("name", name.trim().take(40).ifEmpty { "Phone" }).put("kind", "phone")
                 .put("cert_sha256", Identity.fingerprint()).put("lan_addr", localIp())
-            val existing = deviceId(c)
-            val r = if (existing != null) supa.rest("PATCH", "devices?id=eq.$existing", row, "return=representation") as JSONArray
-                    else JSONArray()
-            val saved = if (r.length() > 0) r else supa.rest("POST", "devices", row, "return=representation") as JSONArray
-            val d = saved.getJSONObject(0)
+            val d = deviceId(c)?.let { api.updateDevice(it, row) } ?: api.addDevice(row)
             prefs(c).edit().putString("id", d.getString("id")).putString("name", d.getString("name")).apply()
         }
 
