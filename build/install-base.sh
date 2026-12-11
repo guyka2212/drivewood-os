@@ -39,7 +39,8 @@ PKGS=(
   limine plymouth greetd
   hyprland quickshell hyprlock hypridle swaybg xdg-desktop-portal-hyprland xdg-desktop-portal-gtk polkit
   pipewire pipewire-pulse pipewire-alsa wireplumber brightnessctl playerctl
-  foot nautilus fastfetch starship imagemagick mako
+  foot nautilus fastfetch starship imagemagick
+  spotify-launcher pamixer pavucontrol pciutils
   python python-gobject python-cairo gtk4 openssl grim slurp wl-clipboard libnotify
   ttf-jetbrains-mono-nerd noto-fonts noto-fonts-emoji papirus-icon-theme
   qt6-wayland qt6-svg qt6-declarative

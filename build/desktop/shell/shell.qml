@@ -2,13 +2,16 @@ import QtQuick
 import Quickshell
 import Quickshell.Io
 
-// Drivewood shell: Driftline (bar), Tide (Super menu), Shoreline (apps), Switcher (Alt + Tab).
+// Drivewood shell: Driftline (bar, with music and the system overview), Tide (Super menu),
+// Shoreline (apps), Switcher (Alt + Tab) and the notification pop-ups.
 ShellRoot {
   Variants {
     model: Quickshell.screens
     Bar {
       required property var modelData
       screen: modelData
+      unread: notes.count
+      onNotificationsRequested: { tide.close(); shoreline.close(); notes.toggleList() }
       onMenuRequested: tide.toggle()
       onAppsRequested: shoreline.toggle()
     }
@@ -22,6 +25,8 @@ ShellRoot {
   Shoreline { id: shoreline }
 
   Switcher { id: switcher }
+
+  Notifications { id: notes }
 
   IpcHandler {
     target: "drivewood"

@@ -40,7 +40,10 @@ nautilus
 fastfetch
 starship
 imagemagick
-mako
+spotify-launcher
+pamixer
+pavucontrol
+pciutils
 python
 python-gobject
 python-cairo

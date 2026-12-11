@@ -67,10 +67,11 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
   grep -q "# ---- Drivewood: fastfetch ----" "$HOME/.bashrc" 2>/dev/null || printf '%s\n' "$FFLINES" >> "$HOME/.bashrc"
   grep -q "# ---- Drivewood: fastfetch ----" /etc/skel/.bashrc 2>/dev/null || printf '%s\n' "$FFLINES" | sudo tee -a /etc/skel/.bashrc >/dev/null
   echo "== your desktop files (only Drivewood's own; your changes stay)"
-  for f in hypr/hyprland.lua hypr/hyprlock.conf foot/foot.ini mako/config fastfetch/config.jsonc starship.toml; do
+  for f in hypr/hyprland.lua hypr/hyprlock.conf foot/foot.ini fastfetch/config.jsonc starship.toml; do
     install -D -m 644 "/etc/skel/.config/$f" "$HOME/.config/$f"
   done
   hyprctl reload >/dev/null 2>&1 || true
+  pkill -x mako || true
   pkill -f "qs -n -p /usr/share/drivewood/shell" || true; sleep 0.5
   setsid -f qs -n -p /usr/share/drivewood/shell >/dev/null 2>&1
   echo "$CUR" > "$S/finished"
@@ -104,6 +105,7 @@ echo "== installing (asks for your password)"
 until sudo -v; do read -rp "The password wasn't entered. Press Enter to try again. " _; done
 sudo bash -e -c "
   pacman -Syu --needed --noconfirm \$(cat '$W/packages.txt')
+  if pacman -Q mako >/dev/null 2>&1; then pacman -Rns --noconfirm mako >/dev/null; fi  # the shell shows notifications now (1.1.11)
   tar xzf '$W/stage.tar.gz' --no-same-owner -C / --exclude=./etc/skel/.config/hypr/hypridle.conf
   chmod 755 /usr/bin/drivewood-*
   ln -sf ../usr/lib/os-release /etc/os-release

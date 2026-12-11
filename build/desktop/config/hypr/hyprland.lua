@@ -118,10 +118,10 @@ hl.bind(M .. " + mouse_up", hl.dsp.focus({ workspace = "e-1" }))
 hl.bind(M .. " + mouse:272", hl.dsp.window.drag(), { mouse = true })
 hl.bind(M .. " + mouse:273", hl.dsp.window.resize(), { mouse = true })
 
-hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"), { locked = true, repeating = true })
-hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"), { locked = true, repeating = true })
-hl.bind("XF86AudioMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"), { locked = true })
-hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"), { locked = true })
+hl.bind("XF86AudioRaiseVolume", hl.dsp.exec_cmd("pamixer -i 5"), { locked = true, repeating = true })
+hl.bind("XF86AudioLowerVolume", hl.dsp.exec_cmd("pamixer -d 5"), { locked = true, repeating = true })
+hl.bind("XF86AudioMute", hl.dsp.exec_cmd("pamixer -t"), { locked = true })
+hl.bind("XF86AudioMicMute", hl.dsp.exec_cmd("pamixer --default-source -t"), { locked = true })
 hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%+"), { locked = true, repeating = true })
 hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl -e4 -n2 set 5%-"), { locked = true, repeating = true })
 hl.bind("XF86AudioNext", hl.dsp.exec_cmd("playerctl next"), { locked = true })
@@ -139,14 +139,13 @@ hl.window_rule({ name = "link-banner", match = { class = "^org.drivewood.Link$",
 -- Drivewood Settings
 hl.window_rule({ name = "settings", match = { class = "^org.drivewood.Settings$" }, float = true, center = true, size = { 900, 640 } })
 -- small tools float
-hl.window_rule({ name = "tools", match = { class = "^(pavucontrol|nm-connection-editor|blueman-manager|org.gnome.Nautilus)$", title = "^(Properties|.*Preferences.*)$" }, float = true, center = true })
+hl.window_rule({ name = "tools", match = { class = "^(org.pulseaudio.pavucontrol|pavucontrol|nm-connection-editor|blueman-manager|org.gnome.Nautilus)$", title = "^(Properties|.*Preferences.*)$" }, float = true, center = true })
 
 -- ---- start -------------------------------------------------------------------
 hl.on("hyprland.start", function()
   hl.exec_cmd("drivewood-wallpaper restore")
   hl.exec_cmd("drivewood-sky --force")
   hl.exec_cmd("qs -n -p /usr/share/drivewood/shell")
-  hl.exec_cmd("mako")
   hl.exec_cmd("gsettings set org.gnome.desktop.interface color-scheme prefer-dark")
   hl.exec_cmd("gsettings set org.gnome.desktop.interface icon-theme Papirus-Dark")
   hl.exec_cmd("hypridle")
