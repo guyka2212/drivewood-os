@@ -9,9 +9,9 @@ All source code and builds go in `C:\Users\User\Documents\Drivewood\link\` on th
 - **Desktop:** Drivewood only (Linux, Hyprland/Wayland). Comes pre-installed in the OS.
 - **Phone:** Android only (Kotlin, built with Android Studio, installed from an APK).
 
-## Account (Supabase project "DriveWood", reached through the Supabase connection)
-- Sign-in with Supabase Auth. *Built: email + password (Supabase rejects made-up emails), plus a username chosen at sign-up and shown on devices. Email confirmation is off.* Passwords are handled only by Supabase Auth and never stored in app tables.
-- Tables, each with row-level security so a user only sees their own rows:
+## Account (Drivewood account server: `server/` on Vercel, database on Turso)
+- Sign-in with email + password, plus a username chosen at sign-up and shown on devices. *Built: the email must be confirmed with an emailed link. Passwords are stored only as a salted scrypt hash.*
+- Tables; the server only ever reads or changes the signed-in user's own rows:
   - `profiles` (user id, username, accepted Terms/Privacy versions and date)
   - `devices` (device id, owner user id, device name, type: computer or phone, last seen, LAN address, certificate SHA-256)
   - `transfers` (history: who sent what to which device, size, time; no file contents)
@@ -22,13 +22,13 @@ All source code and builds go in `C:\Users\User\Documents\Drivewood\link\` on th
 - The account can't be created until the box is ticked. The server rejects the sign-up too if consent is missing, so the checkbox can't be bypassed.
 - `profiles` stores `terms_version`, `privacy_version` and `accepted_at`. When either document gets a new version, the app blocks use until the user accepts again (or deletes the account / exports their data).
 - Settings → Account has Export data (JSON) and Delete account, as the Privacy Policy promises.
-- History older than 90 days is deleted automatically, as the Privacy Policy promises. *Built as the `prune_history` trigger, which runs on every new history row.*
+- History older than 90 days is deleted automatically, as the Privacy Policy promises. *Built: the server prunes it on every new history row.*
 - Texts: `Drivewood/legal/TERMS.md` and `Drivewood/legal/PRIVACY.md` (version 1.0).
 
 ## Sending (LocalSend-style)
 - Files, folders, text and links between your own devices on the same Wi-Fi.
 - Devices find each other on the LAN (*built: UDP broadcast on port 47801; transfers and control on TCP 47800*). Files go **directly device-to-device** over an encrypted connection (TLS with the device keys) and are byte-identical: no compression, no quality loss. A checksum is verified after each file.
-- Supabase only holds accounts, the device list and history. File contents never go through it.
+- The account server only holds accounts, the device list and history. File contents never go through it.
 
 ## Take control
 - **Only computers can take control.** A Drivewood computer can control another Drivewood computer or one of your Android phones.

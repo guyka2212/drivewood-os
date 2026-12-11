@@ -5,7 +5,7 @@ import pathlib
 
 # Address of the account server (server/ in the repo). Fill in DEFAULT_API_URL once it is online;
 # DRIVEWOOD_API points the app at another one for testing.
-DEFAULT_API_URL = ""
+DEFAULT_API_URL = "https://drivewood-api.vercel.app"
 API_URL = (os.environ.get("DRIVEWOOD_API") or DEFAULT_API_URL).rstrip("/")
 
 TERMS_VERSION = "1.0"

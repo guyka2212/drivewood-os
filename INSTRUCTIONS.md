@@ -46,8 +46,9 @@ Drivewood/
   system files to `/etc/driftwood-backup/`.
 - **No orange or purple.** Accent colours come from the wallpaper (sky blue / cyan family). DriveWood Link has its own fixed sea-glass theme (teal). The palette's `orange = "#f2a97a"` in `colors.toml` is only the terminal's ANSI orange slot; it isn't used by the desktop.
 - **No Omarchy text visible anywhere**: boot, login, lock, bar, menus, About, fastfetch, keybinding labels.
-- **Supabase**: the DriveWood Link app (stage 4) uses the Supabase project "DriveWood" through
-  Supabase Auth. Passwords are never stored in a table by the app.
+- **Account server**: since 1.1.12 DriveWood Link uses its own account server (`server/`, project
+  `drivewood-api` on Vercel, database `drivewood-link` on Turso). Its secrets live only in Vercel's
+  environment settings, never in the repo or in chat. The old Supabase project "DriveWood" is no longer used.
 
 ---
 
@@ -236,7 +237,7 @@ Decisions are in `files/os/link-spec.md`: Drivewood desktop + Android, take cont
 A LocalSend-style app for desktop and phone:
 - Send files and text over Wi-Fi at full quality.
 - A device list with "take control".
-- Sign-in through Supabase Auth on the "DriveWood" project. Profiles, devices and device names live in tables protected by row-level security.
+- Sign-in through the Drivewood account server (`https://drivewood-api.vercel.app`). Profiles, devices and history live in a Turso database; the server only ever reads or changes the signed-in user's own rows.
 - Phone app: sign in → pick a device name → features.
 
 #### DriveWood Link: user guide
@@ -245,7 +246,7 @@ A LocalSend-style app for desktop and phone:
 - **Send:** files, folders, text and links to any of your devices on the same Wi-Fi. They arrive byte-for-byte identical (no compression) and are checked with a checksum.
 - **Devices:** a list of your computers and phones, each in one of three states:
   - **Nearby** (teal, pulsing dot): announced itself on this network in the last 12 seconds. Files, Text and Take control are enabled.
-  - **Online, on another network** (sand dot): checked in with Supabase in the last 2.5 minutes (each device checks in every 60 seconds), but isn't on this Wi-Fi. A VM behind QEMU's private network, or a phone on mobile data, shows like this.
+  - **Online, on another network** (sand dot): checked in with the account server in the last 2.5 minutes (each device checks in every 60 seconds), but isn't on this Wi-Fi. A VM behind QEMU's private network, or a phone on mobile data, shows like this.
   - **Offline** (grey dot): the app isn't running there.
 - **Take control (computers only):** watch and control another computer (mouse + keyboard) or your Android phone (the mouse acts as touch) live over Wi-Fi.
 - **Shared clipboard:** copy on one device, paste on another.
@@ -267,8 +268,8 @@ A LocalSend-style app for desktop and phone:
 link/
 ├── desktop/
 │   ├── drivewood_link/        the Drivewood app (Python 3 + GTK 4)
-│   │   ├── config.py            Supabase URL/key, ports, legal versions
-│   │   ├── supa.py              sign-up/sign-in/refresh + REST (standard library only)
+│   │   ├── config.py            account server address, ports, legal versions
+│   │   ├── api.py               sign-up/sign-in/refresh + account server calls (standard library only)
 │   │   ├── net.py               wire format, device certificate, LAN discovery
 │   │   ├── core.py              server, sending, take control, history, export, delete
 │   │   ├── control.py           being controlled: grim frames + virtual mouse/keyboard (uinput)
@@ -278,7 +279,7 @@ link/
 │                              uinput module file, icon (svg), drivewood-link-windows.lua (Hyprland rules)
 ├── android/                   the phone app (Kotlin, no extra libraries)
 │   └── app/src/main/java/org/drivewood/link/
-│       Supa.kt, Net.kt, LinkService.kt, ControlAccessibilityService.kt, MainActivity.kt, Activities.kt, Ui.kt
+│       Api.kt, Net.kt, LinkService.kt, ControlAccessibilityService.kt, MainActivity.kt, Activities.kt, Ui.kt
 │       (+ AndroidManifest.xml, res/xml/accessibility.xml, assets/TERMS.md + PRIVACY.md)
 ├── drivewood-link-desktop.tar.gz   desktop app + packaging, used by the vm-*.sh scripts
 └── vm-*.sh                    VM install/update scripts (steps 17–21 in section 4)
@@ -287,8 +288,8 @@ link/
 **How it works**
 - **Wire format** (same on both): a 4-byte length, a JSON header, then the raw bytes. Message types: `hello`, `text`, `clip`, `file`, `control`, `frame`, `input`, `bye`.
 - **Security on every connection:**
-  1. TLS, with the other device's certificate **pinned** to the SHA-256 it registered in Supabase.
-  2. The connecting device proves it's signed in to the **same account**: the receiver checks its access token with Supabase and makes sure the device id belongs to that account.
+  1. TLS, with the other device's certificate **pinned** to the SHA-256 it registered on the account server.
+  2. The connecting device proves it's signed in to the **same account**: the receiver checks its access token with the account server (`GET /v1/me`) and makes sure the device id belongs to that account.
 - **Files** are sent with a SHA-256 checksum. The receiver keeps the file only if the checksum matches. Files land in `~/Downloads/DriveWood Link` (computer) or `Download/DriveWood Link` (phone).
 - **Take control:**
   - Only a computer can start it.
@@ -296,13 +297,15 @@ link/
   - While it runs, a banner with **Stop** stays on screen.
   - Drivewood target: frames from `grim` (about 12 per second), mouse and keyboard through a virtual device.
   - Phone target: frames from MediaProjection. Clicks and drags become touches, the right button is Back, the middle button is Home, and typing goes into the focused text field through the accessibility service.
-- **Supabase project "DriveWood":**
-  - Tables `profiles`, `devices`, `transfers`, all with row-level security.
-  - Trigger `handle_new_user` refuses any sign-up without consent and the current document versions.
-  - Functions `accept_legal`, `delete_my_account` and `legal_versions`, plus `prune_history`, which deletes history older than 90 days.
-- **Where the connection details live:** project URL `https://vknultzvokyblinqsxxs.supabase.co` (region ap-northeast-1, Tokyo) and the publishable key are in `desktop/drivewood_link/config.py` and `android/.../Supa.kt` (`Config`). The publishable key is meant to ship inside apps; row-level security protects the data. The database password is never used by the apps.
-- **Changing the Terms or Privacy Policy:** edit `legal/*.md`, copy them to `desktop/drivewood_link/legal/` and `android/app/src/main/assets/`, raise the version in `public.legal_versions()` (SQL), `config.py` and `Supa.kt`, and rebuild both apps. Every user is then asked to accept the new version.
-- **Accounts use a real email address** (Supabase rejects made-up ones). A username (a–z, 0–9, _) is chosen at sign-up and shown on devices. **Email confirmation is off** (Supabase dashboard → Authentication → Sign In / Providers → Confirm email), so new users are signed in straight after signing up.
+- **Account server (`server/`, see `server/README.md`):**
+  - Node on Vercel (project `drivewood-api`, functions in Dublin), database on Turso (`drivewood-link`, AWS eu-west-1), confirmation emails through Resend.
+  - Tables `users`, `sessions`, `email_tokens`, `profiles`, `devices`, `transfers`, `rate_limits`, created by the server itself.
+  - Sign-up refuses accounts without consent and the current document versions; history older than 90 days is deleted on every new row.
+  - Environment settings in Vercel: `TURSO_DATABASE_URL`, `PUBLIC_URL` (plain) and `TURSO_AUTH_TOKEN`, `JWT_SECRET`, `RESEND_API_KEY`, `MAIL_FROM` (sensitive, entered by the owner only).
+  - Deploy: no GitHub link, so files are uploaded with the Vercel connector; after changing a setting, redeploy.
+- **Where the address lives:** `DEFAULT_API_URL` in `desktop/drivewood_link/config.py` and `drivewoodApi` in `android/gradle.properties`. No secrets ship in the apps.
+- **Changing the Terms or Privacy Policy:** edit `legal/*.md`, copy them to `desktop/drivewood_link/legal/` and `android/app/src/main/assets/`, raise the version in `server/src/config.js` (`LEGAL`), `config.py` and `Api.kt`, redeploy the server and rebuild both apps. Every user is then asked to accept the new version.
+- **Accounts use a real email address.** A username (a–z, 0–9, _) is chosen at sign-up and shown on devices. **The email must be confirmed** with the emailed link before signing in. While `MAIL_FROM` is Resend's test sender (`onboarding@resend.dev`), only the Resend account owner receives those emails; a verified domain is needed for everyone else.
 
 **Build the phone app (on the main PC)**
 ```bash
@@ -381,11 +384,11 @@ systemctl --user status drivewood-link
 
 **Signing up**
 New users must tick "I agree to the Terms of Use and the Privacy Policy" (unticked by default, with an age confirmation) before the account is created. The server checks this too. Each accepted version is saved with the date, and the app asks again when the documents change.
-The documents are in `Drivewood/legal/TERMS.md` and `Drivewood/legal/PRIVACY.md`. Fill in the `[developer name]`, `[contact email]`, `[country]`, `[Supabase region]` and date placeholders before release.
+The documents are in `Drivewood/legal/TERMS.md` and `Drivewood/legal/PRIVACY.md`. Fill in the `[developer name]`, `[contact email]`, `[country]` and date placeholders before release.
 
 **Accounts and privacy**
-- Accounts use Supabase Auth on the "DriveWood" project. Passwords are never stored in app tables.
-- Supabase stores only `profiles`, `devices` and `transfers` (history, no file contents), each protected by row-level security.
+- Accounts live on the Drivewood account server. Passwords are stored only as a salted scrypt hash.
+- The database holds only accounts, `profiles`, `devices` and `transfers` (history, no file contents), and the server only returns a user's own rows.
 - File contents and the screen stream go directly between devices, encrypted, and never through the internet.
 
 **Troubleshooting**
@@ -460,7 +463,7 @@ Same result as the first VM, but built cleanly:
 
 ### Updates and releases (GitHub)
 - **Public repo:** https://github.com/guyka2212/drivewood-os (GPL-3.0). The whole project folder is the repo; build output (`build/stage*`, `dist/`, ISOs, APKs) is left out by `.gitignore` and published as release files instead. `.gitattributes` keeps Linux line endings so the scripts run on Drivewood.
-- **Version:** `build/VERSION` (now `1.1.11`). `make_stage.sh` copies it to `/usr/share/drivewood/version` on installed systems.
+- **Version:** `build/VERSION` (now `1.1.12`). `make_stage.sh` copies it to `/usr/share/drivewood/version` on installed systems.
 - **Checking:** `drivewood-update-check` (user timer `drivewood-update-check.timer`: 2 minutes after login, then every 6 hours) asks the GitHub API for the latest release. If its tag (for example `v1.0.1`) is newer and it has a `drivewood-update-<version>.tar.gz`, it writes `~/.local/state/drivewood/update.json`. The bar then shows a small bouncing **down arrow** next to the CPU/memory bars.
 - **Updating:** clicking the arrow runs `drivewood-update` in a terminal. It:
   1. shows the release notes and asks to confirm
@@ -508,6 +511,7 @@ Same result as the first VM, but built cleanly:
   - **Volume mixer** (`VolumePopup.qml`): left-click the bar's volume for a mute button, the default output's volume and one row per app playing sound (volume + mute); middle-click mutes, right-click opens pavucontrol. App streams are `Pipewire.nodes` with `isStream && isSink` (Quickshell counts playback streams as sinks); their `audio` is only filled in once a `PwObjectTracker` tracks them, so filter on `isStream`/`isSink` first and only then on `audio`.
   - **Updater:** updates from 1.1.10 run the old first half, so mako is also removed in `finish_steps`; after restarting the shell it waits for `org.freedesktop.Notifications` before sending "Drivewood updated".
   - **Packages:** `spotify-launcher`, `pamixer` (volume keys now use it), `pavucontrol` (right-click the volume, or "All sound settings"), `pciutils`.
+- **1.1.12 additions:** DriveWood Link 1.1.0 (desktop and Android) moves accounts from Supabase to the Drivewood account server (`server/`, Vercel project `drivewood-api` + Turso database `drivewood-link`, confirmation emails through Resend). Everyone signs up again; the email must be confirmed before signing in. Old sign-ins (`session.json`) are forgotten on start. The privacy policy names Vercel, Turso and Resend (Ireland). The `turso` branch was merged into main for this release.
 
 ### Stage 6: `drivewood-installer.iso`
 - Built with archiso from the stage 5 package list (`build/packages.txt`) and configs. The installer asks for a username (no fixed name any more).

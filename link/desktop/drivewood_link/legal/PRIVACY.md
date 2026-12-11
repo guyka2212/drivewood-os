@@ -2,7 +2,7 @@
 
 **Version 1.0. Effective date: [date of first release]**
 
-Fill in before release: `[developer name]`, `[contact email]`, `[country]`, `[date of first release]`, `[Supabase region]`.
+Fill in before release: `[developer name]`, `[contact email]`, `[country]`, `[date of first release]`.
 
 This policy explains what DriveWood Link (the "App") and its account service (the "Service")
 collect, why, where it is kept, and your rights. [developer name] ("we") is responsible for this
@@ -17,12 +17,12 @@ data (the "controller").
 ## 2. What we collect
 | Data | Example | Why |
 |---|---|---|
-| Account | username, email (if given), password **hash** (handled by Supabase Auth; we never see your password) | to sign you in |
+| Account | username, email address, password **hash** (we never store your password itself) | to sign you in and send the confirmation email |
 | Consent record | which Terms and Privacy versions you accepted, and when | to prove you agreed, and to ask again when they change |
 | Devices | device name, type (computer or phone), random device id, public encryption key, last-seen time, local network address | to list your devices and connect them securely |
 | Transfer history | file names, sizes, sender and receiving device, time, success or failure | so you can see your history |
 | Control sessions | which device controlled which, start and end time | for your security log |
-| Technical logs | IP address and time of sign-in requests, kept by our hosting provider | security and abuse prevention |
+| Technical logs | IP address and time of requests, kept by our hosting provider; sign-in attempt counters | security and abuse prevention (limiting repeated sign-in attempts) |
 
 **We do not collect:** file or text contents, clipboard contents, screen images, keystrokes or mouse input, contacts, location, photos, microphone or camera data, advertising ids, or analytics.
 
@@ -46,16 +46,20 @@ Content you send, screen streams during take control, and clipboard data travel 
 When you delete your account, your data is deleted **within 30 days**, including from backups when those rotate (at most 30 more days). We keep only what the law requires, such as a record of a deletion request, and only for as long as it requires.
 
 ## 6. Who processes it
-- **Supabase** (database and sign-in) hosts the account data in [Supabase region], under its data processing agreement.
+- **Vercel** runs our account server (in Dublin, Ireland) and keeps its short-lived request logs.
+- **Turso** hosts the account database (on Amazon Web Services in Ireland).
+- **Resend** sends the email that confirms your address. It receives your email address and the confirmation link, nothing else.
+- Each works under its own data processing agreement.
 - No one else. We do not sell, rent, trade or share your data with advertisers, data brokers or anyone else.
 - We disclose data only if a valid, legally binding request requires it. Where the law allows, we tell you first and challenge requests that are too broad. Since we never hold your file contents, we cannot hand them over.
 
 ## 7. International transfers
-If your data is stored outside your country, we rely on the legal safeguards required for that transfer (such as the EU Standard Contractual Clauses in Supabase's agreement).
+If your data is stored outside your country, we rely on the legal safeguards required for that transfer (such as the EU Standard Contractual Clauses in our providers' agreements). Your account data is stored in Ireland.
 
 ## 8. Security
-- Passwords are hashed by Supabase Auth.
-- Database rows are protected so each user can read only their own data (row-level security).
+- Passwords are stored only as a salted scrypt hash.
+- Every request to the account server is checked so each user can read and change only their own data.
+- Sign-ins expire after an hour and are renewed with a single-use token; signing out or deleting the account ends them.
 - Device-to-device traffic is encrypted. Devices from other accounts cannot connect, and each control session must be accepted on the controlled device.
 - If a breach affects your personal data, we will tell you and the relevant authorities as the law requires (within 72 hours where GDPR applies).
 
