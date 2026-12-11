@@ -96,6 +96,7 @@ PanelWindow {
     return best
   }
 
+  VolumePopup { id: volPop; sink: bar.sink; under: volItem; barWindow: bar }
   MediaPopup { id: mediaPop; player: bar.player; sink: bar.sink; under: songTitle; barWindow: bar }
   Overview { id: overview; host: bar }
 
@@ -398,11 +399,16 @@ PanelWindow {
         }
         }
 
-        Item {
-          width: volRow.width; height: 26
+        Rectangle {
+          id: volItem
+          width: volRow.width + 12; height: 26
+          radius: 8
+          color: volMouse.containsMouse || volPop.visible ? Theme.a(Theme.accent, 0.15) : "transparent"
+          Behavior on color { ColorAnimation { duration: 150 } }
           anchors.verticalCenter: parent.verticalCenter
           Row {
             id: volRow
+            x: 6
             spacing: 6
             anchors.verticalCenter: parent.verticalCenter
             Text {
@@ -419,13 +425,16 @@ PanelWindow {
             }
           }
           MouseArea {
+            id: volMouse
             anchors.fill: parent
+            hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            acceptedButtons: Qt.LeftButton | Qt.RightButton
-            // left: mute; right: all sound settings (every app's volume, speakers and microphones)
+            acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+            // left: volume and mixer; middle: mute; right: all sound settings
             onClicked: function(m) {
               if (m.button === Qt.RightButton) Theme.run("pavucontrol")
-              else if (bar.sink && bar.sink.audio) bar.sink.audio.muted = !bar.sink.audio.muted
+              else if (m.button === Qt.MiddleButton) { if (bar.sink && bar.sink.audio) bar.sink.audio.muted = !bar.sink.audio.muted }
+              else volPop.toggle()
             }
             onWheel: function(w) {
               if (!bar.sink || !bar.sink.audio) return

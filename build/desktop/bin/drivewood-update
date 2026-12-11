@@ -71,9 +71,13 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
     install -D -m 644 "/etc/skel/.config/$f" "$HOME/.config/$f"
   done
   hyprctl reload >/dev/null 2>&1 || true
+  # the shell shows notifications now (1.1.11); here too, because updates from 1.1.10 run the old first half
+  if pacman -Q mako >/dev/null 2>&1; then sudo pacman -Rns --noconfirm mako >/dev/null 2>&1 || true; fi
   pkill -x mako || true
   pkill -f "qs -n -p /usr/share/drivewood/shell" || true; sleep 0.5
   setsid -f qs -n -p /usr/share/drivewood/shell >/dev/null 2>&1
+  # the shell shows notifications (1.1.11): wait for it, so "Drivewood updated" isn't lost
+  for _ in $(seq 20); do busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && break; sleep 0.5; done
   echo "$CUR" > "$S/finished"
 }
 
