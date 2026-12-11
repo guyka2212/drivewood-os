@@ -1,6 +1,6 @@
 # DriveWood Link for Drivewood (Arch Linux)
 pkgname=drivewood-link
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
 pkgdesc="Send files and text to your own devices over Wi-Fi, and take control of them"
 arch=('any')

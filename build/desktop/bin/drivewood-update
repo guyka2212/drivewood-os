@@ -21,7 +21,11 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
   if [ -n "$W" ] && [ -f "$W/link.tar.gz" ]; then
     echo "== DriveWood Link"
     rm -rf "$W/link"; mkdir -p "$W/link" && tar xzf "$W/link.tar.gz" -C "$W/link"
-    ( cd "$W/link/packaging" && makepkg -f --nodeps >/dev/null 2>&1 ) && sudo pacman -U --noconfirm "$W"/link/packaging/drivewood-link-*.pkg.tar.zst >/dev/null
+    if ( cd "$W/link/packaging" && makepkg -f --nodeps >/dev/null 2>&1 ) && sudo pacman -U --noconfirm "$W"/link/packaging/drivewood-link-*.pkg.tar.zst >/dev/null; then
+      systemctl --user try-restart drivewood-link.service 2>/dev/null || true  # use the new version right away
+    else
+      echo "DriveWood Link could not be updated this time."
+    fi
   fi
   local want have
   want=$(sed -n 's/^pkgver=//p' /usr/share/drivewood/zen/PKGBUILD 2>/dev/null)
@@ -63,12 +67,17 @@ finish_steps() {  # $1 = unpacked update folder (empty when run after an older u
   grep -q "# ---- Drivewood: fastfetch ----" "$HOME/.bashrc" 2>/dev/null || printf '%s\n' "$FFLINES" >> "$HOME/.bashrc"
   grep -q "# ---- Drivewood: fastfetch ----" /etc/skel/.bashrc 2>/dev/null || printf '%s\n' "$FFLINES" | sudo tee -a /etc/skel/.bashrc >/dev/null
   echo "== your desktop files (only Drivewood's own; your changes stay)"
-  for f in hypr/hyprland.lua hypr/hyprlock.conf foot/foot.ini mako/config fastfetch/config.jsonc starship.toml; do
+  for f in hypr/hyprland.lua hypr/hyprlock.conf foot/foot.ini fastfetch/config.jsonc starship.toml; do
     install -D -m 644 "/etc/skel/.config/$f" "$HOME/.config/$f"
   done
   hyprctl reload >/dev/null 2>&1 || true
+  # the shell shows notifications now (1.1.11); here too, because updates from 1.1.10 run the old first half
+  if pacman -Q mako >/dev/null 2>&1; then sudo pacman -Rns --noconfirm mako >/dev/null 2>&1 || true; fi
+  pkill -x mako || true
   pkill -f "qs -n -p /usr/share/drivewood/shell" || true; sleep 0.5
   setsid -f qs -n -p /usr/share/drivewood/shell >/dev/null 2>&1
+  # the shell shows notifications (1.1.11): wait for it, so "Drivewood updated" isn't lost
+  for _ in $(seq 20); do busctl --user status org.freedesktop.Notifications >/dev/null 2>&1 && break; sleep 0.5; done
   echo "$CUR" > "$S/finished"
 }
 
@@ -100,6 +109,7 @@ echo "== installing (asks for your password)"
 until sudo -v; do read -rp "The password wasn't entered. Press Enter to try again. " _; done
 sudo bash -e -c "
   pacman -Syu --needed --noconfirm \$(cat '$W/packages.txt')
+  if pacman -Q mako >/dev/null 2>&1; then pacman -Rns --noconfirm mako >/dev/null || true; fi  # the shell shows notifications now (1.1.11)
   tar xzf '$W/stage.tar.gz' --no-same-owner -C / --exclude=./etc/skel/.config/hypr/hypridle.conf
   chmod 755 /usr/bin/drivewood-*
   ln -sf ../usr/lib/os-release /etc/os-release
