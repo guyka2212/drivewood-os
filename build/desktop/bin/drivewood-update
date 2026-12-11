@@ -105,7 +105,7 @@ echo "== installing (asks for your password)"
 until sudo -v; do read -rp "The password wasn't entered. Press Enter to try again. " _; done
 sudo bash -e -c "
   pacman -Syu --needed --noconfirm \$(cat '$W/packages.txt')
-  if pacman -Q mako >/dev/null 2>&1; then pacman -Rns --noconfirm mako >/dev/null; fi  # the shell shows notifications now (1.1.11)
+  if pacman -Q mako >/dev/null 2>&1; then pacman -Rns --noconfirm mako >/dev/null || true; fi  # the shell shows notifications now (1.1.11)
   tar xzf '$W/stage.tar.gz' --no-same-owner -C / --exclude=./etc/skel/.config/hypr/hypridle.conf
   chmod 755 /usr/bin/drivewood-*
   ln -sf ../usr/lib/os-release /etc/os-release
