@@ -100,7 +100,7 @@ object Identity {
         return s
     }
 
-    /** TLS client that only accepts the server certificate registered in Supabase (pinning). */
+    /** TLS client that only accepts the server certificate registered on the account server (pinning). */
     fun connect(host: String, port: Int, expected: String?): SSLSocket {
         val pin = object : X509TrustManager {
             override fun checkClientTrusted(chain: Array<X509Certificate>, authType: String) {}
@@ -130,7 +130,7 @@ fun localIp(): String {
     return "127.0.0.1"
 }
 
-/** LAN announcements (same format as the desktop). Only ids travel here; ownership is checked with Supabase. */
+/** LAN announcements (same format as the desktop). Only ids travel here; ownership is checked with the account server. */
 class Discovery(ctx: Context, private val deviceId: String, private val onChange: () -> Unit) {
     val seen = ConcurrentHashMap<String, Triple<String, Int, Long>>()
     @Volatile private var running = true

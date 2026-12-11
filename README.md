@@ -6,7 +6,7 @@ A calm, fully custom desktop operating system built on **Arch Linux + Hyprland**
 - **Desktop:** pixel-art lake and mountain skies that follow the time of day; bar, window borders and menus take their colours from the wallpaper.
 - **Super menu:** tap Super for a greeting, search, favourites and quick actions. Super+Alt+Space opens every app.
 - **Drivewood Settings:** 14 pages (display, input, keybindings, language, network, sound, appearance, apps, update, power, users, date & time, Link, about).
-- **DriveWood Link:** send files and text between your own computers and Android phones over Wi-Fi at full quality, and take control of them. Desktop (Python/GTK 4) and Android (Kotlin) apps, accounts on Supabase.
+- **DriveWood Link:** send files and text between your own computers and Android phones over Wi-Fi at full quality, and take control of them. Desktop (Python/GTK 4) and Android (Kotlin) apps, accounts on our own account server (`server/`, Vercel + Turso).
 - **Updates:** a small down arrow appears in the bar when a new release is out; one click updates Drivewood and keeps all your files and settings.
 
 ## Install

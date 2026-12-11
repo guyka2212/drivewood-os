@@ -32,7 +32,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 class MainActivity : Activity() {
-    private lateinit var supa: Supa
+    private lateinit var api: Api
     private var tab = "devices"
     private var pendingTarget: JSONObject? = null
     private var username = ""
@@ -41,7 +41,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        supa = Supa(this)
+        api = Api(this)
         hideStatusBar()
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1)
         route()
@@ -69,13 +69,10 @@ class MainActivity : Activity() {
     }
 
     private fun route() {
-        if (!supa.signedIn) return showSignIn()
-        bg({
-            val p = supa.rest("GET", "profiles?id=eq.${supa.userId}&select=username,terms_version,privacy_version") as JSONArray
-            if (p.length() == 0) null else p.getJSONObject(0)
-        }, { p ->
+        if (!api.signedIn) return showSignIn()
+        bg({ api.profile() }, { p ->
             when {
-                p == null -> { supa.signOut(); showSignIn() }
+                p == null -> bg({ api.signOut() }, { showSignIn() })
                 p.optString("terms_version") != Config.TERMS_VERSION || p.optString("privacy_version") != Config.PRIVACY_VERSION -> showReaccept()
                 LinkService.deviceId(this) == null -> { username = p.optString("username"); showName() }
                 else -> { username = p.optString("username"); startService(); showMain() }
@@ -98,7 +95,7 @@ class MainActivity : Activity() {
         c.addView(email); c.addView(pass)
         c.addView(button("Sign in", primary = true) {
             err.text = "Signing in…"
-            bg({ supa.signIn(email.text.toString().trim(), pass.text.toString()) }, { route() }, { err.text = it })
+            bg({ api.signIn(email.text.toString().trim(), pass.text.toString()) }, { route() }, { err.text = it })
         })
         c.addView(err)
         c.addView(button("Create an account") { showSignUp() })
@@ -123,8 +120,8 @@ class MainActivity : Activity() {
                 p.length < 8 -> err.text = "Password must be at least 8 characters."
                 else -> {
                     err.text = "Creating your account…"
-                    bg({ supa.signUp(e, p, u) }, { signedIn ->
-                        if (signedIn) route() else showSignIn("Account created. Open the link we emailed you, then sign in.")
+                    bg({ api.signUp(e, p, u) }, {
+                        showSignIn("Account created. Open the link we emailed you, then sign in.")
                     }, { err.text = it })
                 }
             }
@@ -141,7 +138,7 @@ class MainActivity : Activity() {
         lateinit var go: View
         c.addView(consent { go.isEnabled = it; go.alpha = if (it) 1f else 0.4f })
         go = button("Accept and continue", primary = true) {
-            bg({ supa.rpc("accept_legal", JSONObject().put("terms", Config.TERMS_VERSION).put("privacy", Config.PRIVACY_VERSION)) }, { route() })
+            bg({ api.acceptLegal() }, { route() })
         }.apply { isEnabled = false; alpha = 0.4f }
         c.addView(go)
         c.addView(button("Export my data") { exportData() })
@@ -156,7 +153,7 @@ class MainActivity : Activity() {
         val name = field("Device name").apply { setText(LinkService.deviceName(this@MainActivity).takeIf { it != "Phone" } ?: Build.MODEL) }
         c.addView(name)
         c.addView(button("Continue", primary = true) {
-            bg({ LinkService.register(this, supa, name.text.toString()) }, { startService(); showMain() })
+            bg({ LinkService.register(this, api, name.text.toString()) }, { startService(); showMain() })
         })
         setContentView(scroll(c))
     }
@@ -218,7 +215,7 @@ class MainActivity : Activity() {
             if (refreshing) return@setOnClickListener
             refreshing = true
             val anim = spin(icon)
-            bg({ LinkService.instance?.let { s -> LinkService.heartbeat(this, s.supa); s.refreshDevices() }; Thread.sleep(400) },
+            bg({ LinkService.instance?.let { s -> LinkService.heartbeat(this, s.api); s.refreshDevices() }; Thread.sleep(400) },
                 { anim.cancel(); refreshing = false; showMain() }, { anim.cancel(); refreshing = false; toast(it) })
         }
         c.addView(refresh)
@@ -229,7 +226,7 @@ class MainActivity : Activity() {
         val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         c.addView(list)
         val names = (LinkService.instance?.devices ?: emptyList()).associate { it.optString("id") to it.optString("name") }
-        bg({ supa.rest("GET", "transfers?select=kind,name,size,ok,created_at,from_device,to_device&order=created_at.desc&limit=200") as JSONArray }, { arr ->
+        bg({ api.transfers() }, { arr ->
             if (arr.length() == 0) list.addView(text("Nothing sent yet.", 15f, Ui.MUTED))
             for (i in 0 until arr.length()) {
                 val r = arr.getJSONObject(i)
@@ -241,7 +238,7 @@ class MainActivity : Activity() {
                 list.addView(k)
             }
         })
-        c.addView(button("Clear history") { bg({ supa.rest("DELETE", "transfers?owner=eq.${supa.userId}") }, { showMain() }) })
+        c.addView(button("Clear history") { bg({ api.clearTransfers() }, { showMain() }) })
     }
 
     private fun accountTab(c: LinearLayout) {
@@ -254,7 +251,7 @@ class MainActivity : Activity() {
         c.addView(button("Terms of Use") { showDoc("TERMS.md") })
         c.addView(button("Privacy Policy") { showDoc("PRIVACY.md") })
         // Sign out keeps this phone in your device list (offline); signing in again reuses it.
-        c.addView(button("Sign out") { bg({ supa.signOut() }, { afterSignOut(forget = false) }) })
+        c.addView(button("Sign out") { bg({ api.signOut() }, { afterSignOut(forget = false) }) })
         c.addView(button("Remove this device", danger = true) { removeThisDevice() })
         c.addView(button("Delete my account", danger = true) { deleteAccount() })
     }
@@ -274,8 +271,8 @@ class MainActivity : Activity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Remove device") { _, _ ->
                 bg({
-                    LinkService.deviceId(this)?.let { supa.rest("DELETE", "devices?id=eq.$it") }
-                    supa.signOut()
+                    LinkService.deviceId(this)?.let { api.removeDevice(it) }
+                    api.signOut()
                 }, { afterSignOut(forget = true); toast("$name was removed") })
             }.show()
     }
@@ -285,7 +282,7 @@ class MainActivity : Activity() {
             .setMessage("Your account, devices and history are deleted permanently. This can't be undone.")
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Delete account") { _, _ ->
-                bg({ supa.rpc("delete_my_account"); supa.signOut() }, { afterSignOut() })
+                bg({ api.deleteAccount() }, { afterSignOut() })
             }.show()
     }
 
@@ -322,10 +319,7 @@ class MainActivity : Activity() {
             REQ_EXPORT -> {
                 val uri = data.data ?: return
                 bg({
-                    val out = JSONObject()
-                        .put("profile", supa.rest("GET", "profiles?select=*"))
-                        .put("devices", supa.rest("GET", "devices?select=*"))
-                        .put("history", supa.rest("GET", "transfers?select=*"))
+                    val out = api.export()
                     contentResolver.openOutputStream(uri)!!.use { it.write(out.toString(2).toByteArray()) }
                 }, { toast("Exported") })
             }

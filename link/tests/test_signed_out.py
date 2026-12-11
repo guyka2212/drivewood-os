@@ -31,10 +31,10 @@ def verify(token):
     """Stand-in for the account server: one valid token, everything else is refused."""
     if token == "good":
         return "me"
-    raise core_mod.SupaError("invalid token")
+    raise core_mod.ApiError("invalid token")
 
 
-core_mod.Supa.verify_token = staticmethod(verify)
+core_mod.Api.verify_token = staticmethod(verify)
 pc = core_mod.LinkCore(UI())
 pc.device = {"id": "pc", "name": "PC"}
 pc.devices = [{"id": "phone", "name": "Phone", "kind": "phone"}]
@@ -62,7 +62,7 @@ for what, session, token, want in [
     ("signed out, own device     ", None, "good", False),
     ("signed out, made-up sign-in", None, "made-up", False),
 ]:
-    pc.supa.session = session
+    pc.api.session = session
     pc.token_cache.clear()
     r = accepted(token)
     bad += r != want

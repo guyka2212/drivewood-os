@@ -15,7 +15,7 @@ from gi.repository import Gdk, Gio, GLib, Gtk  # noqa: E402
 
 from . import config  # noqa: E402
 from .core import LinkCore  # noqa: E402
-from .supa import SupaError  # noqa: E402
+from .api import ApiError  # noqa: E402
 
 LEGAL = pathlib.Path(__file__).with_name("legal")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -222,7 +222,7 @@ class LinkWindow(Gtk.ApplicationWindow):
 
     # --- flow ---------------------------------------------------------------
     def route(self):
-        if not self.core.supa.signed_in:
+        if not self.core.api.signed_in:
             self.show_auth("signin")
             return
 
@@ -299,7 +299,7 @@ class LinkWindow(Gtk.ApplicationWindow):
     def _do_signin(self, *_):
         email, pw = self.si_email.get_text().strip(), self.si_pass.get_text()
         self.signin_err.set_text("Signing in…")
-        bg(lambda: self.core.supa.sign_in(email, pw), lambda _: self.route(),
+        bg(lambda: self.core.api.sign_in(email, pw), lambda _: self.route(),
            lambda e: self.signin_err.set_text(e))
 
     def _legal_link(self, text, doc):
@@ -358,7 +358,7 @@ class LinkWindow(Gtk.ApplicationWindow):
                 self.si_email.set_text(email)
                 self.signin_err.set_text("Account created. Open the link we emailed you, then sign in.")
                 self.show_auth("signin")
-        bg(lambda: self.core.supa.sign_up(email, pw, user, True, True), done,
+        bg(lambda: self.core.api.sign_up(email, pw, user, True, True), done,
            lambda e: self.signup_msg.set_text(e))
 
     def _legal_page(self):
@@ -420,7 +420,7 @@ class LinkWindow(Gtk.ApplicationWindow):
         hb = box(margin=16)
         hb.append(self.histlist)
         clear = Gtk.Button(label="Clear history")
-        clear.connect("clicked", lambda *_: bg(lambda: self.core.supa.rest("DELETE", f"transfers?owner=eq.{self.core.supa.user_id}"),
+        clear.connect("clicked", lambda *_: bg(lambda: self.core.api.clear_transfers(),
                                                lambda _: self.refresh_history()))
         hb.append(clear)
         hs = Gtk.ScrolledWindow(vexpand=True)
